@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/RivellionCS/pokedexcli/internal/api"
+	"github.com/RivellionCS/pokedexcli/internal/pokecache"
 )
 
 type cliCommand struct {
@@ -18,6 +19,7 @@ type cliCommand struct {
 type config struct {
 	next string
 	previous string
+	cache *pokecache.Cache
 }
 
 
@@ -27,10 +29,11 @@ func cleanInput(text string) []string {
 	return textSlice
 }
 
-func startRepl() {
+func startRepl(cache *pokecache.Cache) {
 	urlConfig := config{
 		next: "",
 		previous: "",
+		cache: cache,
 	}
 	commands := map[string]cliCommand{
 		"exit": {
@@ -93,7 +96,7 @@ func commandMap(configPointer *config) error {
 	} else {
 		mapUrl = configPointer.next
 	}
-	mapData := api.GetMapData(mapUrl)
+	mapData := api.GetMapData(mapUrl, configPointer.cache)
 	configPointer.next = mapData.Next
 	configPointer.previous = mapData.Previous
 	for _, item := range mapData.Results {
@@ -110,7 +113,7 @@ func commandMapBack(configPointer *config) error {
 	} else {
 		mapUrl = configPointer.previous
 	}
-	mapData := api.GetMapData(mapUrl)
+	mapData := api.GetMapData(mapUrl, configPointer.cache)
 	configPointer.next = mapData.Next
 	configPointer.previous = mapData.Previous
 	printMapResults(mapData)

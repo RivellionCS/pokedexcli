@@ -5,6 +5,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+
+	"github.com/RivellionCS/pokedexcli/internal/pokecache"
 )
 
 type PokeMap struct {
@@ -17,23 +19,31 @@ type PokeMap struct {
 	} `json:"results"`
 }
 
-func GetMapData(url string) PokeMap {
-	res, err := http.Get(url)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer res.Body.Close()
+func GetMapData(url string, cache *pokecache.Cache) PokeMap {
+	body := []byte{}
+	data, ok := cache.Get(url)
+	if ok {
+		body = data
+	} else {
+		res, err := http.Get(url)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer res.Body.Close()
 
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		log.Fatal(err)
+		body, err = io.ReadAll(res.Body)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if res.StatusCode > 299 {
+			log.Fatalf("Response failed with status code: %d and \nbody: %s\n", res.StatusCode, body)
+		}
+
+		cache.Add(url, body)
 	}
-	if res.StatusCode > 299 {
-		log.Fatalf("Response failed with status code: %d and \nbody: %s\n", res.StatusCode, body)
-	}
-	
+
 	mapList := PokeMap{}
-	err = json.Unmarshal(body, &mapList)
+	err := json.Unmarshal(body, &mapList)
 	if err != nil {
 		log.Fatal(err)
 	}

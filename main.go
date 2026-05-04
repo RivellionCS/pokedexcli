@@ -1,5 +1,12 @@
 package main
 
+import (
+	"time"
+
+	"github.com/RivellionCS/pokedexcli/internal/pokecache"
+)
+
 func main() {
-	startRepl()
+	cache := pokecache.NewCache(5 * time.Second)
+	startRepl(cache)
 }
