@@ -2,13 +2,11 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
 	"fmt"
-	"io"
-	"log"
-	"net/http"
 	"os"
 	"strings"
+
+	"github.com/RivellionCS/pokedexcli/internal/api"
 )
 
 type cliCommand struct {
@@ -20,16 +18,6 @@ type cliCommand struct {
 type config struct {
 	next string
 	previous string
-}
-
-type pokeMap struct {
-	Count int `json:"count"`
-	Next string `json:"next"`
-	Previous string `json:"previous"`
-	Results []struct {
-		Name string `json:"name"`
-		URL string `json:"url"`
-	} `json:"results"`
 }
 
 
@@ -105,28 +93,10 @@ func commandMap(configPointer *config) error {
 	} else {
 		mapUrl = configPointer.next
 	}
-	res, err := http.Get(mapUrl)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer res.Body.Close()
-
-	body, err := io.ReadAll(res.Body)
-	if res.StatusCode > 299 {
-		log.Fatalf("Response failed with status code: %d and \nbody: %s\n", res.StatusCode, body)
-	}
-	if err != nil {
-		log.Fatal(err)
-	}
-	
-	mapList := pokeMap{}
-	err = json.Unmarshal(body, &mapList)
-	if err != nil {
-		fmt.Println(err)
-	}
-	configPointer.next = mapList.Next
-	configPointer.previous = mapList.Previous
-	for _, item := range mapList.Results {
+	mapData := api.GetMapData(mapUrl)
+	configPointer.next = mapData.Next
+	configPointer.previous = mapData.Previous
+	for _, item := range mapData.Results {
 		fmt.Println(item.Name)
 	}
 	return nil
@@ -140,29 +110,15 @@ func commandMapBack(configPointer *config) error {
 	} else {
 		mapUrl = configPointer.previous
 	}
-	res, err := http.Get(mapUrl)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer res.Body.Close()
+	mapData := api.GetMapData(mapUrl)
+	configPointer.next = mapData.Next
+	configPointer.previous = mapData.Previous
+	printMapResults(mapData)
+	return nil
+}
 
-	body, err := io.ReadAll(res.Body)
-	if res.StatusCode > 299 {
-		log.Fatalf("Response failed with status code: %d and \nbody: %s\n", res.StatusCode, body)
-	}
-	if err != nil {
-		log.Fatal(err)
-	}
-	
-	mapList := pokeMap{}
-	err = json.Unmarshal(body, &mapList)
-	if err != nil {
-		fmt.Println(err)
-	}
-	configPointer.next = mapList.Next
-	configPointer.previous = mapList.Previous
-	for _, item := range mapList.Results {
+func printMapResults(mapData api.PokeMap) {
+	for _, item := range mapData.Results {
 		fmt.Println(item.Name)
 	}
-	return nil
 }
