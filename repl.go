@@ -13,20 +13,13 @@ import (
 type cliCommand struct {
 	name string
 	description string
-	callback func(*config) error
+	callback func(*config, ...string) error
 }
 
 type config struct {
 	next string
 	previous string
 	cache *pokecache.Cache
-}
-
-
-func cleanInput(text string) []string {
-	filteredText := strings.ToLower(strings.TrimSpace(text)) 
-	textSlice := strings.Split(filteredText, " ")
-	return textSlice
 }
 
 func startRepl(cache *pokecache.Cache) {
@@ -56,6 +49,11 @@ func startRepl(cache *pokecache.Cache) {
 			description: "Display the previous 20 location areas subsequent calls will keep moving back",
 			callback: commandMapBack,
 		},
+		"explore" : {
+			name: "explore",
+			description: "explores the area and lists all pokemon found",
+			callback: commandExplore,
+		},
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -64,32 +62,35 @@ func startRepl(cache *pokecache.Cache) {
 		scanner.Scan()
 		text := scanner.Text()
 		cleanedText := strings.ToLower(strings.TrimSpace(text))
-		word := strings.Split(cleanedText, " ")[0]
-		for key, value := range commands {
-			if key == word {
-				value.callback(&urlConfig)
-			}
+		wordSlice := strings.Split(cleanedText, " ")
+		cmd, ok := commands[wordSlice[0]]
+		if !ok {
+			fmt.Println("command does not exist")
+			continue
 		}
+		cmd.callback(&urlConfig, wordSlice[1:]...)
 	}
 }
 
-func commandExit(configPointer *config) error {
+func commandExit(configPointer *config, args ...string) error {
 	fmt.Println("Closing the Pokedex... Goodbye!")
 	os.Exit(0)
 	return nil
 }
 
-func listCommands(configPointer *config) error {
+func listCommands(configPointer *config, args ...string) error {
 	fmt.Println("Welcome to the Pokedex!")
 	fmt.Println("Usage:")
 	fmt.Println()
 	fmt.Println("help: Displays a help message")
 	fmt.Println("exit: Exit the Pokedex")
 	fmt.Println("map: Display 20 location areas subsequent calls will display next 20")
+	fmt.Println("mapb: Display 20 previous location areas subsequent calls will display previous 20")
+	fmt.Println("explore: Displays the pokemon found in a specific area")
 	return nil
 }
 
-func commandMap(configPointer *config) error {
+func commandMap(configPointer *config, args ...string) error {
 	mapUrl := ""
 	if configPointer.next == "" {
 		mapUrl = "https://pokeapi.co/api/v2/location-area"
@@ -105,7 +106,7 @@ func commandMap(configPointer *config) error {
 	return nil
 }
 
-func commandMapBack(configPointer *config) error {
+func commandMapBack(configPointer *config, args ...string) error {
 	mapUrl := ""
 	if configPointer.previous == "" {
 		fmt.Println("you're on the first page")
@@ -123,5 +124,24 @@ func commandMapBack(configPointer *config) error {
 func printMapResults(mapData api.PokeMap) {
 	for _, item := range mapData.Results {
 		fmt.Println(item.Name)
+	}
+}
+
+func commandExplore(configPointer *config, args ...string) error {
+	if len(args) == 0 {
+		fmt.Println("need a specific location for the explore command")
+		return nil
+	}
+	url := "https://pokeapi.co/api/v2/location-area/" + args[0]
+	locationData := api.GetLocationData(url, configPointer.cache)
+	printPokemonInLocation(locationData, args[0])
+	return nil
+}
+
+func printPokemonInLocation(locationData api.LocationData, location string) {
+	fmt.Printf("Exploring %s...\n", location)
+	fmt.Println("Found Pokemon:")
+	for _, item := range locationData.PokemonEncounters {
+		fmt.Printf("- %s\n", item.Pokemon.Name)
 	}
 }
