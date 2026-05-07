@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"math/rand"
 	"os"
 	"strings"
 
@@ -20,6 +21,7 @@ type config struct {
 	next string
 	previous string
 	cache *pokecache.Cache
+	pokedex map[string]api.PokemonData
 }
 
 func startRepl(cache *pokecache.Cache) {
@@ -27,6 +29,7 @@ func startRepl(cache *pokecache.Cache) {
 		next: "",
 		previous: "",
 		cache: cache,
+		pokedex: map[string]api.PokemonData{},
 	}
 	commands := map[string]cliCommand{
 		"exit": {
@@ -49,10 +52,25 @@ func startRepl(cache *pokecache.Cache) {
 			description: "Display the previous 20 location areas subsequent calls will keep moving back",
 			callback: commandMapBack,
 		},
-		"explore" : {
+		"explore": {
 			name: "explore",
 			description: "explores the area and lists all pokemon found",
 			callback: commandExplore,
+		},
+		"catch": {
+			name: "catch",
+			description: "Tries to catch the specified pokemon",
+			callback: commandCatch,
+		},
+		"inspect": {
+			name: "inspect",
+			description: "Inspects a caught pokemon",
+			callback: commandInspect,
+		},
+		"pokedex": {
+			name: "pokedex",
+			description: "Lists all pokemon that you have caught",
+			callback: commandPokedex,
 		},
 	}
 
@@ -144,4 +162,58 @@ func printPokemonInLocation(locationData api.LocationData, location string) {
 	for _, item := range locationData.PokemonEncounters {
 		fmt.Printf("- %s\n", item.Pokemon.Name)
 	}
+}
+
+func commandCatch(configPointer *config, args ...string) error {
+	if len(args) == 0 {
+		fmt.Println("you need to name a pokemon to catch")
+		return nil
+	}
+	fmt.Printf("Throwing a Pokeball at %s...\n", args[0])
+	url := "https://pokeapi.co/api/v2/pokemon/" + args[0]
+	pokemonData := api.GetPokemonData(url, configPointer.cache)
+	baseExp := pokemonData.BaseExperience
+	rng := rand.Intn(baseExp + 1)
+	_, ok := configPointer.pokedex[args[0]]
+	if rng >= baseExp / 2 {
+		fmt.Printf("%s was caught!\n", args[0])
+		if !ok {
+			configPointer.pokedex[args[0]] = pokemonData
+		}
+	} else {
+		fmt.Printf("%s escaped!\n", args[0])
+	}
+	return nil
+}
+
+func commandInspect(configPointer *config, args ...string) error {
+	if len(args) == 0 {
+		fmt.Println("you need to name a pokemon to inspect")
+		return nil
+	}
+	value, ok := configPointer.pokedex[args[0]]
+	if ok {
+		fmt.Printf("Name: %v\n", value.Name)
+		fmt.Printf("Height: %v\n", value.Height)
+		fmt.Printf("Weight: %v\n", value.Weight)
+		fmt.Printf("Stats:\n")
+		for _, stat := range value.Stats {
+			fmt.Printf("  -%v: %v\n", stat.Stat.Name, stat.BaseStat)
+		}
+		fmt.Printf("Types:\n")
+		for _, types := range value.Types {
+			fmt.Printf("  - %v\n", types.Type.Name)
+		}
+	} else {
+		fmt.Println("you have not caught that pokemon")
+	}
+	return nil
+}
+
+func commandPokedex(configPointer *config, args ...string) error {
+	fmt.Println("Your Pokedex:")
+	for key, _ := range configPointer.pokedex {
+		fmt.Printf(" - %s\n", key)
+	}
+	return nil
 }
